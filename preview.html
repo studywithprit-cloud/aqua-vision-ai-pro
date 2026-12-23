@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaVision Pro | Water Segmentation</title>
+<style>
+  :root { font: 1rem/1.6 system-ui, sans-serif; color: #172c32; background: #eff6f7; }
+  body { margin: 0; }
+  main { max-width: 54rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+  h1 { line-height: 1.1; font-size: clamp(2.5rem, 6vw, 4rem); margin: .5em 0 .1em; }
+  form { padding: 1rem; background: white; border: 1px solid #b7d1d6; border-radius: .75rem; }
+  label, input { display: block; margin-bottom: .5rem; }
+  input { max-width: 100%; }
+  button { font: inherit; font-weight: 700; color: white; background: #166075; border: 0; padding: .45rem .8rem; border-radius: .35rem; }
+  button:disabled { opacity: .6; }
+  .pictures:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+  figure { margin: 0; }
+  img { display: block; width: 100%; border-radius: .45rem; }
+  figcaption { margin-top: .35rem; }
+</style>
+<main>
+  <h1>AquaVision Pro</h1>
+  <p>Find pixels that a pretrained scene model classifies as water. Coverage describes the image and carries no water-quality assessment.</p>
+  <form>
+    <label for="file">Image (JPEG, PNG, or WebP, up to 10 MB)</label>
+    <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
+    <button>Generate mask</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div class="pictures" hidden>
+    <figure><img id="input" alt="Uploaded image"><figcaption>Input</figcaption></figure>
+    <figure><img id="mask" alt="White pixels mark model-detected water"><figcaption>Predicted water mask</figcaption></figure>
+  </div>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const button = form.querySelector('button');
+  const status = document.getElementById('status');
+  const pictures = document.querySelector('.pictures');
+  let preview;
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const files = new FormData(form);
+    pictures.hidden = true;
+    button.disabled = true;
+    status.textContent = 'Running the segmentation model…';
+    try {
+      const response = await fetch('/predict', { method: 'POST', body: files });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Segmentation failed.');
+      if (preview) URL.revokeObjectURL(preview);
+      preview = URL.createObjectURL(files.get('file'));
+      document.getElementById('input').src = preview;
+      document.getElementById('mask').src = result.mask_url;
+      status.textContent = result.model + ' marked ' + (result.water_fraction * 100).toFixed(1) + '% of image pixels.';
+      pictures.hidden = false;
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'Segmentation failed.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</html>

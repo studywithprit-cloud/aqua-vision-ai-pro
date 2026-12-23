@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+numpy
+Pillow
+python-multipart
+onnxruntime==1.23.2
