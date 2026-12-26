@@ -34,3 +34,9 @@ Labels describe visual appearance. The model cannot detect contamination. Keep w
 
 - Lake photograph courtesy of the [US National Park Service, via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Glacier_lake_mcdonald.jpg).
 - [NVIDIA SegFormer-B0](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512) and [Xenova's ONNX export](https://huggingface.co/Xenova/segformer-b0-finetuned-ade-512-512).
+
+## Regression checks
+
+Install httpx in the same environment as the API requirements. Run python fetch_model.py and then python -m unittest -v from the project root. The lake test compares the downloaded PNG with the stored example mask. This checks reproducibility on one image. It does not measure accuracy on a labeled evaluation set.
+
+The API rejects masks with unexpected dimensions or nonbinary values. Coverage is calculated from the returned pixels. Keep this service local and periodically review generated outputs. Check model and example redistribution permissions before publishing.

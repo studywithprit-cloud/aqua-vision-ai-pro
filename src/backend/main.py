@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from src.backend.inference.predict import ModelNotConfiguredError, configured_checkpoint, predict_image
 
@@ -53,15 +53,17 @@ def predict(file: UploadFile = File(...)) -> dict[str, object]:
             image.verify()
     except HTTPException:
         raise
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise HTTPException(status_code=400, detail="The uploaded file is not a valid image.") from error
 
     try:
         with Image.open(BytesIO(content)) as image:
+            image = ImageOps.exif_transpose(image)
+            expected_shape = (image.height, image.width)
             result = predict_image(image)
     except ModelNotConfiguredError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise HTTPException(status_code=400, detail="The image could not be decoded.") from error
     except Exception as error:
         raise HTTPException(status_code=500, detail="The image could not be analyzed.") from error
@@ -73,7 +75,9 @@ def predict(file: UploadFile = File(...)) -> dict[str, object]:
     if not isinstance(score, (int, float)) or not np.isfinite(score) or not 0 <= score <= 1:
         raise HTTPException(status_code=500, detail="The model returned an invalid score.")
 
-    mask_image = np.clip(mask, 0, 255).astype(np.uint8)
+    if mask.shape != expected_shape or not np.isin(mask, [0, 255]).all():
+        raise HTTPException(status_code=500, detail="Expected a binary mask matching the image.")
+    mask_image = mask.astype(np.uint8)
     mask_filename = f"{uuid.uuid4().hex}_mask.png"
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     mask_path = OUTPUT_DIR / mask_filename
@@ -85,7 +89,7 @@ def predict(file: UploadFile = File(...)) -> dict[str, object]:
     return {
         "status": "success",
         "score": float(score),
-        "water_fraction": result["water_fraction"],
+        "water_fraction": float(np.count_nonzero(mask_image) / mask_image.size),
         "model": result["model"],
         "mask_url": f"/mask/{mask_filename}",
     }
