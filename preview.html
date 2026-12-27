@@ -29,7 +29,7 @@
   <p id="status" role="status"></p>
   <div class="pictures" hidden>
     <figure><img id="input" alt="Uploaded image"><figcaption>Input</figcaption></figure>
-    <figure><img id="mask" alt="White pixels mark model-detected water"><figcaption>Predicted water mask</figcaption></figure>
+    <figure><img id="mask" alt="White pixels mark model-detected water"><figcaption>Predicted water mask · <a id="download" download="water-mask.png">Download PNG</a></figcaption></figure>
   </div>
 </main>
 <script>
@@ -37,13 +37,15 @@
   const button = form.querySelector('button');
   const status = document.getElementById('status');
   const pictures = document.querySelector('.pictures');
+  const file = form.querySelector('input');
+  file.onchange = () => { pictures.hidden = true; status.textContent = ''; };
   let preview;
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const files = new FormData(form);
     pictures.hidden = true;
-    button.disabled = true;
+    file.disabled = button.disabled = true;
     status.textContent = 'Running the segmentation model…';
     try {
       const response = await fetch('/predict', { method: 'POST', body: files });
@@ -52,13 +54,16 @@
       if (preview) URL.revokeObjectURL(preview);
       preview = URL.createObjectURL(files.get('file'));
       document.getElementById('input').src = preview;
-      document.getElementById('mask').src = result.mask_url;
+      const mask = document.getElementById('mask');
+      mask.src = document.getElementById('download').href = result.mask_url;
+      try { await mask.decode(); }
+      catch { throw new Error('Mask unavailable. Generate it again.'); }
       status.textContent = result.model + ' marked ' + (result.water_fraction * 100).toFixed(1) + '% of image pixels.';
       pictures.hidden = false;
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'Segmentation failed.';
     } finally {
-      button.disabled = false;
+      file.disabled = button.disabled = false;
     }
   });
 </script>

@@ -1,6 +1,5 @@
 from io import BytesIO
 from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -14,11 +13,25 @@ class Predictions(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
         self.photo = Path("examples/lake-mcdonald.jpg").read_bytes()
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        patcher = patch.object(main, "OUTPUT_DIR", Path(tmp.name))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        main._masks.clear()
+        self.addCleanup(main._masks.clear)
+
+    def test_expiry_and_eviction(self):
+        photo = BytesIO()
+        Image.new("RGB", (2, 2)).save(photo, "PNG")
+        result = dict(mask=np.zeros((2, 2)), score=0, model="test")
+        with patch.object(main, "MASK_LIMIT", 1), patch.object(main, "predict_image", return_value=result):
+            first, last = [self.send(photo.getvalue()).json()["mask_url"] for _ in range(2)]
+        self.assertEqual(self.client.get(first).status_code, 404)
+        self.assertEqual(self.client.get(last).headers["cache-control"], "no-store")
+        with patch.object(main, "monotonic", return_value=float("inf")):
+            self.assertEqual(self.client.get(last).status_code, 404)
+
+    def test_model_error(self):
+        with patch.object(main, "predict_image", side_effect=main.ModelNotConfiguredError("/private")):
+            response = self.send(self.photo)
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn("/private", response.text)
 
     def send(self, data):
         return self.client.post("/predict",files={"file":("sample.jpg",data,"image/jpeg")})
@@ -32,7 +45,7 @@ class Predictions(unittest.TestCase):
     def test_bad_shape(self):
         with patch.object(main, "predict_image",return_value={"mask":np.zeros((2,3)), "score":0.5}):
             self.assertEqual(self.send(self.photo).status_code,500)
-        self.assertFalse(list(main.OUTPUT_DIR.iterdir()))
+        self.assertFalse(main._masks)
 
     def test_lake(self):
         if not main.configured_checkpoint().is_file():

@@ -39,7 +39,9 @@ Labels describe visual appearance. The model cannot detect contamination. Keep w
 
 Install httpx in the same environment as the API requirements. Run python fetch_model.py and then python -m unittest -v from the project root. The lake test compares the downloaded PNG with the stored example mask. This checks reproducibility on one image. It does not measure accuracy on a labeled evaluation set.
 
-The API rejects masks with unexpected dimensions or nonbinary values. Coverage is calculated from the returned pixels. Keep this service local and periodically review generated outputs. Check model and example redistribution permissions before publishing.
+The API rejects masks with unexpected dimensions or nonbinary values. Coverage is calculated from the returned pixels. Run locally with one worker. Anyone with a mask link can retrieve it for up to ten minutes. The server keeps at most 16 results in memory, pruning expired entries on the next mask read or write. Restarting clears the results. Download the PNG to keep it.
+
+The [Lake McDonald photograph](https://commons.wikimedia.org/wiki/File:Glacier_lake_mcdonald.jpg) is credited to the National Park Service. Model weights are excluded. Review the [ONNX conversion](https://huggingface.co/Xenova/segformer-b0-finetuned-ade-512-512) and [upstream terms](https://github.com/NVlabs/SegFormer/blob/master/LICENSE) before downloading or using the model.
 
 ## Reject animated uploads before segmentation
 
