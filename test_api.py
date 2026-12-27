@@ -50,3 +50,10 @@ class Predictions(unittest.TestCase):
         print("Water fraction",data["water_fraction"],"Reference agreement",agreement)
         self.assertAlmostEqual(data["water_fraction"],np.mean(mask>0))
         self.assertGreater(agreement,0.99)
+
+    def test_reject_multiple_frames(self):
+        buf = BytesIO()
+        Image.new("RGB", (12, 12), "red").save(
+            buf, format="PNG", save_all=True,
+            append_images=[Image.new("RGB", (12, 12), "blue")])
+        self.assertEqual(self.send(buf.getvalue()).status_code, 415)

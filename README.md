@@ -40,3 +40,7 @@ Labels describe visual appearance. The model cannot detect contamination. Keep w
 Install httpx in the same environment as the API requirements. Run python fetch_model.py and then python -m unittest -v from the project root. The lake test compares the downloaded PNG with the stored example mask. This checks reproducibility on one image. It does not measure accuracy on a labeled evaluation set.
 
 The API rejects masks with unexpected dimensions or nonbinary values. Coverage is calculated from the returned pixels. Keep this service local and periodically review generated outputs. Check model and example redistribution permissions before publishing.
+
+## Reject animated uploads before segmentation
+
+Submit one still image per request. Animated files return HTTP 415 so the mask always refers to a single frame.
